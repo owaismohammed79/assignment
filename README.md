@@ -119,7 +119,8 @@ Tier 2 option 1 is the monthly review summary. Flow: deterministic calculations 
 
 - Code computes every number, month-over-month direction, and a tone label for participation %, evidence %, and attendance %.
 - The model receives tone labels and placeholder names such as `{attendance_delta}`, `{month}`, and `{priority_blocks}`. It does not receive raw numbers.
-- If the model writes any digit of its own, invents a placeholder, or drops a required section, the output is rejected. Known geography names and month labels are stripped before the digit check, because block names such as `District T - Block 001` contain digits that are not invented metrics.
+- If the model writes any digit of its own, invents a placeholder, or drops a required section, the output is rejected. Known geography names and month labels are stripped before the digit check, because block names such as `District T - Block 001` contain digits that are not invented metrics. Unicode hyphens in headings such as Month‑over‑month are treated as the required section name.
+- Groq calls set `max_completion_tokens` and a low `reasoning_effort` so gpt-oss can finish the summary instead of returning empty content.
 - A rejected draft records `fallback_reason` in the API payload and logs, then the next Groq model is tried. The template is used only after both models fail.
 - Provider and ordered models are in config: `openai/gpt-oss-120b`, then `openai/gpt-oss-20b`. On 429, timeout, or unavailable, the next model is tried once.
 - Final fallback is a neutral template with no tone or sentiment words. The same template is used when AI is off or `GROQ_API_KEY` is missing.
