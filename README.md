@@ -90,6 +90,7 @@ The brief prefers TypeScript. The frontend is TypeScript. The backend is Python 
 - Attendance %: attendance ÷ (enrollment × number of subjects in the filter). Sum first, then divide. If the subject filter is All, the multiplier is 2. If the subject filter is Math or Science, the multiplier is 1.
 - **Attendance denominator rule:** schools that did not run PBL stay in the denominator. Attendance % measures reach across enrolled students, not only participating schools. This matches the file's derived rate and the grant performance file (all enrollment × 2). The attendance card tooltip states the same rule.
 - Month-over-month: current rate minus previous rate, in percentage points. July is `n/a`. Enrollment has no month-over-month change because it does not change.
+- District ranking, block ranking, and the follow-up list show 10 rows per page, with Previous / Next and a page count. Changing a filter returns each table to page 1.
 
 ## Risk logic and thresholds
 
@@ -117,8 +118,9 @@ Follow-up lists Critical and At Risk geographies first, then sorts by how far th
 Tier 2 option 1 is the monthly review summary. Flow: deterministic calculations → structured insights → generated narrative.
 
 - Code computes every number, month-over-month direction, and a tone label for participation %, evidence %, and attendance %.
-- The model receives tone labels, geography names, and placeholder names such as `{attendance_delta}`. It does not receive raw numbers.
-- If the model writes any digit, invents a placeholder, or drops a required section, the output is rejected.
+- The model receives tone labels and placeholder names such as `{attendance_delta}`, `{month}`, and `{priority_blocks}`. It does not receive raw numbers.
+- If the model writes any digit of its own, invents a placeholder, or drops a required section, the output is rejected. Known geography names and month labels are stripped before the digit check, because block names such as `District T - Block 001` contain digits that are not invented metrics.
+- A rejected draft records `fallback_reason` in the API payload and logs, then the next Groq model is tried. The template is used only after both models fail.
 - Provider and ordered models are in config: `openai/gpt-oss-120b`, then `openai/gpt-oss-20b`. On 429, timeout, or unavailable, the next model is tried once.
 - Final fallback is a neutral template with no tone or sentiment words. The same template is used when AI is off or `GROQ_API_KEY` is missing.
 - Each response carries `source: "ai:<model>"` or `"template"`. The UI shows the source.
@@ -132,7 +134,7 @@ The grant report section is a deterministic fact summary. It does not call a mod
 - Pace gap = utilization % − time elapsed %. Band is ±10 percentage points in config. Overspent if gap > +10, Underspent if gap < −10, otherwise On pace. Reason text shows both numbers and the gap, for example `Underspent: 80.2% spent vs 100% of period elapsed (-19.8 pts).`
 - Outcomes (completion, evidence, attendance) are computed from `school_response` filtered to the grant's four districts. The computed number is the main figure, with a match/mismatch badge against the performance file. A mismatch is flagged in the report text.
 - Money status and program-results risk stay separate.
-- `image` records are evidence assets. `news_clipping` records are synthetic media records. Each card shows a thumbnail, title, caption, usage note, and a "Synthetic, not a real record" tag. July has none of these records, and the UI says so.
+- `image` records are evidence assets. `news_clipping` records are synthetic media records. Each card shows a thumbnail, title, caption, usage note, and a "Synthetic, not a real record" tag. Evidence cards sit in a two-column grid, and a thumbnail click opens a larger view. July has none of these records, and the UI says so.
 - The report ends with a Sources / traceability list. A copy button copies the fact summary and sources.
 
 ## Limitations
