@@ -23,9 +23,40 @@ import type {
 import './index.css'
 
 type Tab = 'review' | 'summary' | 'grant'
+const PAGE_SIZE = 10
 
 function badgeClass(label: string | null | undefined) {
   return `badge ${(label || '').replace(' ', '')}`
+}
+
+function pageCount(total: number) {
+  return Math.max(1, Math.ceil(total / PAGE_SIZE))
+}
+
+function Pager({
+  page,
+  total,
+  onPage,
+}: {
+  page: number
+  total: number
+  onPage: (page: number) => void
+}) {
+  const pages = pageCount(total)
+  if (total <= PAGE_SIZE) return null
+  return (
+    <div className="pager">
+      <button type="button" disabled={page <= 1} onClick={() => onPage(page - 1)}>
+        Previous
+      </button>
+      <span>
+        Page {page} of {pages}
+      </span>
+      <button type="button" disabled={page >= pages} onClick={() => onPage(page + 1)}>
+        Next
+      </button>
+    </div>
+  )
 }
 
 function formatPct(value: number | null | undefined) {
@@ -43,10 +74,13 @@ function Mom({ value, direction }: { value: number | null; direction: string }) 
   )
 }
 
-function EvidenceCard({ item }: { item: EvidenceItem }) {
+function EvidenceCard({ item, onOpen }: { item: EvidenceItem; onOpen: (item: EvidenceItem) => void }) {
   return (
     <article className="card">
-      <img src={item.image_url} alt={item.title} />
+      {/* Why: reviewers need a larger view of the synthetic photo without leaving the grant page. */}
+      <button type="button" className="image-button" onClick={() => onOpen(item)}>
+        <img src={item.image_url} alt={item.title} />
+      </button>
       <strong>{item.title}</strong>
       <p>{item.caption}</p>
       <p className="muted">{item.usage_note}</p>
@@ -58,48 +92,50 @@ function EvidenceCard({ item }: { item: EvidenceItem }) {
 function GeoTable({ rows }: { rows: GeoRow[] }) {
   if (!rows.length) return <p className="muted">No geographies in this filter.</p>
   return (
-    <table>
-      <thead>
-        <tr>
-          <th>Name</th>
-          <th>Schools</th>
-          <th>Participation</th>
-          <th>Evidence</th>
-          <th>Attendance</th>
-          <th>Overall</th>
-        </tr>
-      </thead>
-      <tbody>
-        {rows.map((row) => (
-          <tr key={`${row.level}-${row.district}-${row.block}`}>
-            <td>{row.name}</td>
-            <td>{row.total_schools}</td>
-            <td>
-              {formatPct(row.participation_pct)}{' '}
-              <span className={badgeClass(row.indicators.participation?.label)}>
-                {row.indicators.participation?.label}
-              </span>
-            </td>
-            <td>
-              {formatPct(row.evidence_pct)}{' '}
-              <span className={badgeClass(row.indicators.evidence?.label)}>
-                {row.indicators.evidence?.label}
-              </span>
-            </td>
-            <td>
-              {formatPct(row.attendance_pct)}{' '}
-              <span className={badgeClass(row.indicators.attendance?.label)}>
-                {row.indicators.attendance?.label}
-              </span>
-            </td>
-            <td>
-              <span className={badgeClass(row.overall?.label)}>{row.overall?.label}</span>
-              <div className="muted">{row.overall?.reason}</div>
-            </td>
+    <div className="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Name</th>
+            <th>Schools</th>
+            <th>Participation</th>
+            <th>Evidence</th>
+            <th>Attendance</th>
+            <th>Overall</th>
           </tr>
-        ))}
-      </tbody>
-    </table>
+        </thead>
+        <tbody>
+          {rows.map((row) => (
+            <tr key={`${row.level}-${row.district}-${row.block}`}>
+              <td>{row.name}</td>
+              <td>{row.total_schools}</td>
+              <td>
+                {formatPct(row.participation_pct)}{' '}
+                <span className={badgeClass(row.indicators.participation?.label)}>
+                  {row.indicators.participation?.label}
+                </span>
+              </td>
+              <td>
+                {formatPct(row.evidence_pct)}{' '}
+                <span className={badgeClass(row.indicators.evidence?.label)}>
+                  {row.indicators.evidence?.label}
+                </span>
+              </td>
+              <td>
+                {formatPct(row.attendance_pct)}{' '}
+                <span className={badgeClass(row.indicators.attendance?.label)}>
+                  {row.indicators.attendance?.label}
+                </span>
+              </td>
+              <td>
+                <span className={badgeClass(row.overall?.label)}>{row.overall?.label}</span>
+                <div className="muted">{row.overall?.reason}</div>
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
   )
 }
 
@@ -121,6 +157,10 @@ export default function App() {
   const [grantReport, setGrantReport] = useState<GrantReport | null>(null)
   const [error, setError] = useState('')
   const [loading, setLoading] = useState(true)
+  const [districtPage, setDistrictPage] = useState(1)
+  const [blockPage, setBlockPage] = useState(1)
+  const [followPage, setFollowPage] = useState(1)
+  const [enlarged, setEnlarged] = useState<EvidenceItem | null>(null)
 
   const filterQuery = useMemo(
     () => query({ month, district, block, grade, subject }),
@@ -147,6 +187,13 @@ export default function App() {
       .catch((err: Error) => setError(err.message))
       .finally(() => setLoading(false))
   }, [filterQuery, month, district, grade, subject])
+
+  useEffect(() => {
+    // Why: a new filter can shrink the ranking, so stale page numbers would show an empty table.
+    setDistrictPage(1)
+    setBlockPage(1)
+    setFollowPage(1)
+  }, [month, district, block, grade, subject])
 
   useEffect(() => {
     if (tab !== 'summary') return
@@ -333,15 +380,18 @@ export default function App() {
             <>
               <section className="panel">
                 <h2>District ranking</h2>
-                <GeoTable rows={rankings.districts} />
+                <GeoTable rows={rankings.districts.slice((districtPage - 1) * PAGE_SIZE, districtPage * PAGE_SIZE)} />
+                <Pager page={districtPage} total={rankings.districts.length} onPage={setDistrictPage} />
               </section>
               <section className="panel">
                 <h2>Block ranking {district === 'All' ? '(all districts)' : `in ${district}`}</h2>
-                <GeoTable rows={rankings.blocks} />
+                <GeoTable rows={rankings.blocks.slice((blockPage - 1) * PAGE_SIZE, blockPage * PAGE_SIZE)} />
+                <Pager page={blockPage} total={rankings.blocks.length} onPage={setBlockPage} />
               </section>
               <section className="panel">
                 <h2>Needs follow-up</h2>
-                <GeoTable rows={rankings.follow_up} />
+                <GeoTable rows={rankings.follow_up.slice((followPage - 1) * PAGE_SIZE, followPage * PAGE_SIZE)} />
+                <Pager page={followPage} total={rankings.follow_up.length} onPage={setFollowPage} />
               </section>
             </>
           )}
@@ -358,6 +408,9 @@ export default function App() {
               <p>
                 Source: <span className="badge">{summary.source}</span>
               </p>
+              {summary.fallback_reason && summary.source === 'template' && (
+                <p className="muted">Fallback reason: {summary.fallback_reason}</p>
+              )}
               <div className="facts">{summary.narrative}</div>
             </>
           )}
@@ -460,13 +513,13 @@ export default function App() {
                 {grantReport.no_evidence_message && <p>{grantReport.no_evidence_message}</p>}
                 <div className="evidence">
                   {grantReport.evidence_assets.map((item) => (
-                    <EvidenceCard key={item.record_id} item={item} />
+                    <EvidenceCard key={item.record_id} item={item} onOpen={setEnlarged} />
                   ))}
                 </div>
                 <h2>Synthetic media records</h2>
                 <div className="evidence">
                   {grantReport.media_records.map((item) => (
-                    <EvidenceCard key={item.record_id} item={item} />
+                    <EvidenceCard key={item.record_id} item={item} onOpen={setEnlarged} />
                   ))}
                 </div>
               </section>
@@ -490,6 +543,21 @@ export default function App() {
             </>
           )}
         </>
+      )}
+
+      {enlarged && (
+        <div className="lightbox" onClick={() => setEnlarged(null)} role="presentation">
+          <figure onClick={(event) => event.stopPropagation()}>
+            <img src={enlarged.image_url} alt={enlarged.title} />
+            <figcaption>
+              <strong>{enlarged.title}</strong>
+              <p>{enlarged.caption}</p>
+              <button type="button" className="copy" onClick={() => setEnlarged(null)}>
+                Close
+              </button>
+            </figcaption>
+          </figure>
+        </div>
       )}
     </div>
   )

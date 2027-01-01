@@ -12,6 +12,32 @@ logger = logging.getLogger(__name__)
 _CACHE: dict[tuple, dict[str, Any]] = {}
 
 
+def clear_summary_cache() -> None:
+    _CACHE.clear()
+
+
+def _cache_base(
+    month: str,
+    district: str,
+    block: str,
+    grade: str,
+    subject: str,
+    ai_enabled: bool | None,
+) -> tuple:
+    return (month, district, block, grade, subject, ai_enabled)
+
+
+def _lookup_cache(base: tuple, ai_requested: bool) -> dict[str, Any] | None:
+    # Why: the cache key includes source so an AI draft and a template fallback stay distinct.
+    if not ai_requested:
+        return _CACHE.get(base + ("template",))
+    for key, payload in _CACHE.items():
+        if key[:-1] == base and str(payload.get("source", "")).startswith("ai:"):
+            return payload
+    # Why: a template fallback after an AI miss should not freeze later retries of the same filter.
+    return None
+
+
 def monthly_review_summary(
     month: str,
     district: str | None = None,
@@ -23,7 +49,7 @@ def monthly_review_summary(
     insights = build_insights(month, district, block, grade, subject)
     values = placeholder_values(insights)
     filters = insights["metrics"]["filters"]
-    cache_key = (
+    cache_base = _cache_base(
         filters["month"],
         filters["district"],
         filters["block"],
@@ -31,24 +57,37 @@ def monthly_review_summary(
         filters["subject"],
         ai_enabled,
     )
-    if cache_key in _CACHE:
-        return _CACHE[cache_key]
+    ai_requested = ai_enabled is not False
+    cached = _lookup_cache(cache_base, ai_requested)
+    if cached:
+        return cached
 
     source = "template"
+    fallback_reason = None
     narrative = None
-    if ai_enabled is not False:
-        model_text, source = generate_with_fallback(insights)
+    if ai_requested:
+        model_text, source, fallback_reason = generate_with_fallback(insights)
         if model_text:
             try:
                 narrative = fill_placeholders(model_text, values)
-            except KeyError:
+            except KeyError as exc:
                 narrative = None
                 source = "template"
+                fallback_reason = f"validation failure: missing placeholder value {exc}"
+    else:
+        fallback_reason = "AI narrative is off for this request"
     if narrative is None:
         narrative = neutral_template(values, insights)
         source = "template"
+        if fallback_reason is None:
+            fallback_reason = "template fallback"
 
-    logger.info("Monthly review source=%s filters=%s", source, filters)
+    logger.info(
+        "Monthly review source=%s fallback_reason=%s filters=%s",
+        source,
+        fallback_reason,
+        filters,
+    )
     payload = {
         "filters": filters,
         "insights": {
@@ -62,7 +101,8 @@ def monthly_review_summary(
         },
         "narrative": narrative,
         "source": source,
+        "fallback_reason": fallback_reason,
         "thresholds_version": insights["metrics"]["thresholds_version"],
     }
-    _CACHE[cache_key] = payload
+    _CACHE[cache_base + (source,)] = payload
     return payload

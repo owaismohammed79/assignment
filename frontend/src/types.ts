@@ -130,6 +130,7 @@ export type GrantReport = {
 export type MonthlySummary = {
   narrative: string
   source: string
+  fallback_reason: string | null
   insights: {
     tones: Record<string, { direction: string; tone: string }>
     priority_districts: string[]

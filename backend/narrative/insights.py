@@ -43,7 +43,34 @@ def build_insights(
         "tones": tones,
         "priority_districts": priority_districts,
         "priority_blocks": priority_blocks,
+        "known_names": _known_names(metrics, geo, priority_districts, priority_blocks),
     }
+
+
+def _known_names(
+    metrics: dict[str, Any],
+    geo: dict[str, Any],
+    priority_districts: list[str],
+    priority_blocks: list[str],
+) -> list[str]:
+    names = {
+        "2025-07",
+        "2025-08",
+        "2025-09",
+        "All",
+        metrics["thresholds_version"],
+        *priority_districts,
+        *priority_blocks,
+    }
+    # Why: grade values are bare digits (6/7/8). Stripping them would hide invented numbers.
+    for key, value in metrics["filters"].items():
+        if key != "grade" and value:
+            names.add(value)
+    for row in geo["districts"] + geo["blocks"] + geo["follow_up"]:
+        names.add(row["name"])
+        names.add(row["district"])
+        names.add(row["block"])
+    return sorted(name for name in names if name)
 
 
 def placeholder_values(insights: dict[str, Any]) -> dict[str, str]:
@@ -64,6 +91,10 @@ def placeholder_values(insights: dict[str, Any]) -> dict[str, str]:
     return {
         "month": filters["month"],
         "previous_month": previous,
+        "district": "all districts" if filters["district"] == "All" else filters["district"],
+        "block": "all blocks" if filters["block"] == "All" else filters["block"],
+        "grade": "all grades" if filters["grade"] == "All" else filters["grade"],
+        "subject": "all subjects" if filters["subject"] == "All" else filters["subject"],
         "participation_pct": pct(kpis["participation_pct"]),
         "evidence_pct": pct(kpis["evidence_pct"]),
         "attendance_pct": pct(kpis["attendance_pct"]),
