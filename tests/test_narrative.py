@@ -34,6 +34,12 @@ What support is needed?
     assert "digit" in reason
 
 
+def test_placeholder_validator_accepts_unicode_hyphen_heading():
+    text = VALID_SECTIONS.replace("Month-over-month changes", "Month\u2011over\u2011month changes")
+    ok, reason = validate_model_output(text)
+    assert ok is True, reason
+
+
 def test_placeholder_validator_allows_known_block_name_with_digits():
     text = VALID_SECTIONS.replace("{priority_blocks}", "District T - Block 001")
     ok, reason = validate_model_output(text, known_names=["District T - Block 001", "District T"])
