@@ -1,0 +1,28 @@
+thresholds:
+  version: v1
+  on_track_min: 75
+  behind_min: 60
+  at_risk_min: 35
+  weights:
+    participation: 0.20
+    attendance: 0.35
+    evidence: 0.45
+
+finance:
+  pace_band_pts: 10
+
+ai:
+  enabled: true
+  provider: groq
+  base_url: https://api.groq.com/openai/v1
+  models:
+    - openai/gpt-oss-120b
+    - openai/gpt-oss-20b
+  timeout_seconds: 20
+
+data:
+  package_root: .
+  db_path: data/app.db
+  school_csv_dir: 02_Primary_PBL_Data/csv_exports
+  grant_csv_dir: 03_Grant_Reporting_Evidence/csv
+  evidence_root: 03_Grant_Reporting_Evidence
