@@ -33,13 +33,34 @@ th, td { text-align: left; padding: 8px; border-bottom: 1px solid #eee6da; verti
 .badge.AtRisk, .badge.mismatch { background: #f6d7c8; }
 .badge.Critical { background: #efc2c2; }
 .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
-.evidence { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 12px; }
+.evidence { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
 .evidence img { width: 100%; height: 140px; object-fit: cover; background: #eee; }
-.facts { white-space: pre-wrap; background: #f7f4ee; padding: 12px; }
-.sources { font-size: 0.9rem; }
+.image-button { display: block; width: 100%; padding: 0; border: 0; background: transparent; cursor: zoom-in; }
+.facts { white-space: pre-wrap; overflow-wrap: anywhere; background: #f7f4ee; padding: 12px; }
+.sources { font-size: 0.9rem; overflow-wrap: anywhere; }
+.panel { overflow-x: auto; }
 .error { color: #a33b32; }
 .toggle { display: flex; align-items: center; gap: 8px; }
+.table-wrap { overflow-x: auto; }
+.pager { display: flex; align-items: center; gap: 12px; margin-top: 12px; }
+.pager button { border: 1px solid #c9c1b2; background: #fff; padding: 6px 10px; cursor: pointer; }
+.pager button:disabled { opacity: 0.5; cursor: default; }
+.lightbox { position: fixed; inset: 0; background: rgba(28, 36, 48, 0.72); display: flex; align-items: center; justify-content: center; padding: 24px; z-index: 20; }
+.lightbox figure { margin: 0; background: #fff; max-width: min(920px, 100%); max-height: 90vh; overflow: auto; padding: 12px; }
+.lightbox img { width: 100%; max-height: 70vh; object-fit: contain; background: #111; }
 
-@media (max-width: 900px) {
-  .filters, .kpis, .grid-2 { grid-template-columns: 1fr; }
+@media (max-width: 768px) {
+  .app { padding: 16px; }
+  header { flex-direction: column; }
+  .filters { grid-template-columns: 1fr 1fr; }
+  .kpis { grid-template-columns: 1fr 1fr; }
+  .grid-2 { grid-template-columns: 1fr; }
+}
+
+@media (max-width: 480px) {
+  /* Why: a 375px phone viewport can report a slightly smaller client width once the scrollbar appears. */
+  .app { padding: 12px; }
+  .filters, .kpis, .evidence { grid-template-columns: 1fr; }
+  h1 { font-size: 1.35rem; }
+  .tabs { flex-wrap: wrap; }
 }
