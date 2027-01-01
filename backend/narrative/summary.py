@@ -34,7 +34,8 @@ def _lookup_cache(base: tuple, ai_requested: bool) -> dict[str, Any] | None:
     for key, payload in _CACHE.items():
         if key[:-1] == base and str(payload.get("source", "")).startswith("ai:"):
             return payload
-    return _CACHE.get(base + ("template",))
+    # Why: a template fallback after an AI miss should not freeze later retries of the same filter.
+    return None
 
 
 def monthly_review_summary(

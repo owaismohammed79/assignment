@@ -34,6 +34,7 @@ REQUIRED_SECTIONS = [
 
 PLACEHOLDER_RE = re.compile(r"\{([a-z0-9_]+)\}")
 DIGIT_RE = re.compile(r"\d")
+DASH_RE = re.compile(r"[\u2010\u2011\u2012\u2013\u2014\u2212]")
 
 
 def extract_placeholders(text: str) -> set[str]:
@@ -64,7 +65,8 @@ def validate_model_output(
     unknown = sorted(found - ALLOWED_PLACEHOLDERS)
     if unknown:
         return False, f"invented placeholders: {unknown}"
-    lowered = text.lower()
+    # Why: models often write Month‑over‑month with a Unicode hyphen, which is the same heading.
+    lowered = DASH_RE.sub("-", text).lower()
     missing = [section for section in REQUIRED_SECTIONS if section not in lowered]
     if missing:
         return False, f"missing sections: {missing}"

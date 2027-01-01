@@ -19,6 +19,8 @@ ai:
     - openai/gpt-oss-120b
     - openai/gpt-oss-20b
   timeout_seconds: 20
+  max_completion_tokens: 2048
+  reasoning_effort: low
 
 data:
   package_root: .

@@ -19,6 +19,7 @@ def _prompt(insights: dict[str, Any]) -> str:
     return f"""
 Write a monthly program review summary.
 Use only these placeholders for any figures, months, and geography names: {placeholders}.
+Use the exact names. Write {{attendance_pct}}, not {{attendance}}. Write {{evidence_pct}}, not {{evidence}}. Write {{participation_pct}}, not {{participation}}.
 Do not write any digits or numbers of your own.
 Do not invent placeholder names.
 Include these five headings exactly: Achievements, Month-over-month changes, Risks, Priority districts and blocks, Discussion points.
@@ -45,6 +46,10 @@ def call_groq(model: str, prompt: str) -> str:
     payload = {
         "model": model,
         "temperature": 0.2,
+        # Why: gpt-oss spends completion tokens on reasoning first. A low cap can return empty content.
+        "max_completion_tokens": int(cfg.get("max_completion_tokens", 2048)),
+        "reasoning_effort": cfg.get("reasoning_effort", "low"),
+        "include_reasoning": False,
         "messages": [
             {
                 "role": "system",
@@ -59,7 +64,10 @@ def call_groq(model: str, prompt: str) -> str:
             raise RuntimeError("rate_limited")
         response.raise_for_status()
         data = response.json()
-        return data["choices"][0]["message"]["content"]
+        content = data["choices"][0]["message"].get("content") or ""
+        if not str(content).strip():
+            raise RuntimeError("empty model content")
+        return content
 
 
 def generate_with_fallback(insights: dict[str, Any]) -> tuple[str | None, str, str | None]:
