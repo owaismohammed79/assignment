@@ -14,12 +14,11 @@ logger = logging.getLogger(__name__)
 def _prompt(insights: dict[str, Any]) -> str:
     tones = insights["tones"]
     placeholders = ", ".join("{" + name + "}" for name in sorted(ALLOWED_PLACEHOLDERS))
-    districts = ", ".join(insights["priority_districts"]) or "none"
-    blocks = ", ".join(insights["priority_blocks"]) or "none"
     indicators = insights["metrics"]["indicators"]
+    # Why: geography and month labels stay in placeholders so the model is not handed digit-bearing names.
     return f"""
 Write a monthly program review summary.
-Use only these placeholders for any figures: {placeholders}.
+Use only these placeholders for any figures, months, and geography names: {placeholders}.
 Do not write any digits or numbers of your own.
 Do not invent placeholder names.
 Include these five headings exactly: Achievements, Month-over-month changes, Risks, Priority districts and blocks, Discussion points.
@@ -31,9 +30,9 @@ Indicator labels:
 - participation: {indicators['participation']['label']}
 - evidence: {indicators['evidence']['label']}
 - attendance: {indicators['attendance']['label']}
-Priority districts: {districts}
-Priority blocks: {blocks}
-Geography names may be written as given. Do not invent schools, districts, achievements, or evidence.
+Current filter placeholders: {{month}}, {{previous_month}}, {{district}}, {{block}}, {{grade}}, {{subject}}.
+Priority geography placeholders: {{priority_districts}} and {{priority_blocks}}.
+Do not invent schools, districts, achievements, or evidence.
 """.strip()
 
 
@@ -63,23 +62,30 @@ def call_groq(model: str, prompt: str) -> str:
         return data["choices"][0]["message"]["content"]
 
 
-def generate_with_fallback(insights: dict[str, Any]) -> tuple[str | None, str]:
+def generate_with_fallback(insights: dict[str, Any]) -> tuple[str | None, str, str | None]:
     cfg = load_config()["ai"]
     if not cfg["enabled"] or not cfg.get("api_key"):
-        return None, "template"
+        return None, "template", "AI is off or GROQ_API_KEY is missing"
     prompt = _prompt(insights)
+    known_names = insights.get("known_names") or []
     models = list(cfg["models"])
+    last_reason = "no model produced a usable summary"
     for index, model in enumerate(models):
         try:
             text = call_groq(model, prompt)
-            ok, reason = validate_model_output(text)
+            ok, reason = validate_model_output(text, known_names=known_names)
             if not ok:
+                last_reason = f"validation failure: {reason}"
                 logger.info("Rejected %s output: %s", model, reason)
-                return None, "template"
-            return text, f"ai:{model}"
+                # Why: a rejected 120b draft should still give 20b one chance before the template.
+                if index == len(models) - 1:
+                    return None, "template", last_reason
+                continue
+            return text, f"ai:{model}", None
         except Exception as exc:
+            last_reason = str(exc)
             logger.info("Model %s failed: %s", model, exc)
             if index == len(models) - 1:
-                return None, "template"
+                return None, "template", last_reason
             continue
-    return None, "template"
+    return None, "template", last_reason
