@@ -20,6 +20,7 @@ import type {
   MonthlySummary,
   Rankings,
 } from './types'
+import { FormattedProse } from './formatProse'
 import './index.css'
 
 type Tab = 'review' | 'summary' | 'grant'
@@ -411,7 +412,9 @@ export default function App() {
               {summary.fallback_reason && summary.source === 'template' && (
                 <p className="muted">Fallback reason: {summary.fallback_reason}</p>
               )}
-              <div className="facts">{summary.narrative}</div>
+              <div className="facts">
+                <FormattedProse text={summary.narrative} />
+              </div>
             </>
           )}
         </section>
@@ -419,7 +422,7 @@ export default function App() {
 
       {tab === 'grant' && (
         <>
-          <section className="filters" style={{ gridTemplateColumns: '1fr 1fr' }}>
+          <section className="filters filters-grant">
             <label>
               Grant
               <select value={grantId} onChange={(event) => setGrantId(event.target.value)}>
@@ -526,7 +529,9 @@ export default function App() {
               <section className="panel">
                 <h2>Report-ready grant section</h2>
                 <p className="muted">Computed facts. AI is not used for this grant section.</p>
-                <div className="facts">{grantReport.report.facts}</div>
+                <div className="facts">
+                  <FormattedProse text={grantReport.report.facts} />
+                </div>
                 <button
                   className="copy"
                   onClick={() => navigator.clipboard.writeText(`${grantReport.report.facts}\n\nSources\n${grantReport.report.sources.join('\n')}`)}

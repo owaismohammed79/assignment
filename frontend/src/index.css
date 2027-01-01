@@ -18,7 +18,9 @@ h1 { margin: 0 0 6px; font-size: 1.7rem; }
 .tabs button.active { background: #1c2430; color: #fff; border-color: #1c2430; }
 .filters, .panel, .card { background: #fff; border: 1px solid #ddd4c6; }
 .filters { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 12px; padding: 16px; margin-bottom: 16px; }
-.filters label { display: flex; flex-direction: column; gap: 6px; font-size: 0.9rem; }
+.filters label { display: flex; flex-direction: column; gap: 6px; font-size: 0.9rem; min-width: 0; }
+.filters select { width: 100%; max-width: 100%; }
+.filters-grant { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .kpis { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; margin-bottom: 16px; }
 .card { padding: 14px; }
 .card .value { font-size: 1.5rem; font-weight: 650; }
@@ -36,7 +38,13 @@ th, td { text-align: left; padding: 8px; border-bottom: 1px solid #eee6da; verti
 .evidence { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
 .evidence img { width: 100%; height: 140px; object-fit: cover; background: #eee; }
 .image-button { display: block; width: 100%; padding: 0; border: 0; background: transparent; cursor: zoom-in; }
-.facts { white-space: pre-wrap; overflow-wrap: anywhere; background: #f7f4ee; padding: 12px; }
+.facts { overflow-wrap: anywhere; background: #f7f4ee; padding: 12px; }
+.formatted-prose p { margin: 0 0 0.65rem; }
+.formatted-prose p:last-child { margin-bottom: 0; }
+.formatted-prose .prose-heading { margin-top: 0.85rem; margin-bottom: 0.35rem; }
+.formatted-prose .prose-heading:first-child { margin-top: 0; }
+.formatted-prose ul { margin: 0 0 0.65rem 1.15rem; padding: 0; }
+.formatted-prose li { margin-bottom: 0.35rem; }
 .sources { font-size: 0.9rem; overflow-wrap: anywhere; }
 .panel { overflow-x: auto; }
 .error { color: #a33b32; }
@@ -60,7 +68,7 @@ th, td { text-align: left; padding: 8px; border-bottom: 1px solid #eee6da; verti
 @media (max-width: 480px) {
   /* Why: a 375px phone viewport can report a slightly smaller client width once the scrollbar appears. */
   .app { padding: 12px; }
-  .filters, .kpis, .evidence { grid-template-columns: 1fr; }
+  .filters, .filters-grant, .kpis, .evidence { grid-template-columns: 1fr; }
   h1 { font-size: 1.35rem; }
   .tabs { flex-wrap: wrap; }
 }
